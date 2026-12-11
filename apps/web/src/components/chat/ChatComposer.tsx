@@ -1030,6 +1030,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   };
   const composerContextRecords = composerContextRecordsFromDraft({
+    prompt,
     terminalContexts: composerTerminalContexts,
     reviewComments: composerReviewComments,
     previewAnnotations: composerPreviewAnnotations,

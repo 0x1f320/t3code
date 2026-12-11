@@ -3375,7 +3375,6 @@ export default function ChatView(props: ChatViewProps) {
                 ? gt`Available once the thread's worktree is set up.`
                 : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
-  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
   const askInSideChatStable = useStableCallback((citation: AssistantCitation) => {
     if (!queuedRunEdit.isEditing && pendingUserInputs.length === 0) {
       if (askAboutAssistantTextStable(citation)) return true;

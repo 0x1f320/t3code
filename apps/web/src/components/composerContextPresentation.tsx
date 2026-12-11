@@ -29,7 +29,7 @@ import {
 import { useAttachmentUploadProgress } from "~/hooks/useAttachmentUploadProgress";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import {
-  BROWSER_CONTEXT_ID,
+  browserContextRecordForPrompt,
   fileContextReference,
   imageContextReference,
   isPullRequestSummaryContext,
@@ -118,6 +118,7 @@ export const ComposerContextRecordsContext = createContext<ComposerDraftContextR
 );
 
 export function composerContextRecordsFromDraft(input: {
+  prompt?: string;
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments?: ReadonlyArray<ReviewCommentContext>;
   previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
@@ -201,8 +202,8 @@ export function composerContextRecordsFromDraft(input: {
   for (const record of input.appContexts ?? []) {
     records.set(record.contextId, { kind: "app", record });
   }
-  // The browser's reference in the prompt is its whole state, so it always resolves.
-  records.set(BROWSER_CONTEXT_ID, { kind: "browser" });
+  const browser = browserContextRecordForPrompt(input.prompt ?? "");
+  if (browser) records.set(browser.contextId, { kind: "browser" });
   return records;
 }
 

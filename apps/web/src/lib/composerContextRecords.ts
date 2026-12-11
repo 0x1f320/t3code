@@ -467,7 +467,8 @@ export function browserContextReference(label: string): ComposerContextReference
 }
 
 /** The browser record a prompt needs, when its text mentions the browser. */
-function browserContextRecordForPrompt(prompt: string): BrowserContextRecord | null {
+export function browserContextRecordForPrompt(prompt: string): BrowserContextRecord | null {
+  if (!prompt.includes(BROWSER_CONTEXT_ID)) return null;
   const reference = collectComposerContextReferences(prompt).find(
     (occurrence) => occurrence.contextId === BROWSER_CONTEXT_ID,
   );
