@@ -79,6 +79,9 @@ other threads. Snoozed and Settled stay below the folders. In this mode you
 can drag a thread onto the composer to mention it, but not within the sidebar, and the Working
 section is off. Each device keeps its own choice.
 
+On mobile, the same setting groups active threads into collapsible project folders. Pinned
+threads stay above the folders, and Snoozed and Settled stay below.
+
 ## Settle, snooze, and archive
 
 | Action      | When to use          | Effect                                                                                                                                         |
@@ -140,6 +143,14 @@ On web and desktop windows at least 1024px wide, show two threads side by side o
 - **Close**: Click the **×** in a pane's top-right controls, or run **Close pane**. The other pane stays open.
 
 The split is remembered per device. In a narrower window only the focused pane shows.
+
+## Pop a thread out into its own window (beta)
+
+In the desktop app, enable **Settings → Labs → Thread pop-out windows**, then right-click a thread in the sidebar and choose **Pop out into window**. The chat opens in its own window, so you can keep it on another screen while you work in the main window.
+
+- The main window shows **Bring back here** for that thread. Closing the pop-out, or **Return to main window** in the right-click menu, also brings it back.
+- A pop-out has the chat and composer only. A diff, file, pull request, or preview opened from it returns the thread to the main window with that panel open. **Run in terminal** returns the thread to the main window but does not run the command: run it again there.
+- Pop-outs close with the main window.
 
 ## Side chats
 
