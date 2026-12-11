@@ -1,4 +1,5 @@
 import { msg } from "gt-react";
+import { trimMessageText } from "@t3tools/shared/model";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -31,6 +32,7 @@ import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
 import { Atom } from "effect/reactivity";
 import type { RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -49,6 +51,7 @@ import {
   releaseDraftAttachments,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import { buildMessageContext, isResponseContextRecord } from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,
@@ -60,6 +63,7 @@ import type { ComposerSubmissionIntent } from "../../composer-logic";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { readPreparedConnection } from "../../state/session";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -68,7 +72,10 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ChatComposerHandle } from "./ChatComposer";
-import { fileAttachmentCapabilityBlockReason } from "./composerAttachmentFiles";
+import {
+  environmentFileAttachmentBytes,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
 import { composerDraftContentChanged } from "./composerSend.logic";
 import {
   attachmentContextIdsForRecord,
@@ -77,6 +84,7 @@ import {
   recoverQueuedMessageEdit,
 } from "./queuedMessageEdit";
 import type { EditQueuedRunRequest } from "./QueuedRunsControl";
+import type { QueuedMessageStashMove } from "./useComposerStash";
 
 interface EditingQueuedRun {
   readonly threadId: ThreadId;
@@ -88,6 +96,7 @@ interface EditingQueuedRun {
   readonly originalAttachments: ReadonlyArray<ChatAttachment>;
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
   readonly context?: OrchestrationMessageContext | undefined;
+  readonly originalReplyContextId?: ResponseContextRecord["contextId"] | undefined;
 }
 
 // Keyed by the route thread, so an edit survives navigating away and back.
@@ -126,17 +135,20 @@ async function submitQueuedRunEdit(input: {
   readonly draftChanged: () => boolean;
 }): Promise<string | null> {
   const { environmentId, draftTarget, editing, content } = input;
-  const editText = content.prompt.trim();
+  const editText = trimMessageText(content.prompt);
   const newAttachments = [...content.images, ...content.files];
   const uploadFiles = async (files: ReadonlyArray<ComposerFileAttachment>) => {
     const validateFiles = () => {
       const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
       const reason = fileAttachmentCapabilityBlockReason({
         files,
+        environmentId,
         attachmentUploadsCapabilityKnown: config !== null,
         supportsAttachmentUploads: config !== null,
-        maxFileAttachmentBytes:
-          config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+        maxFileAttachmentBytes: environmentFileAttachmentBytes(
+          config,
+          readPreparedConnection(environmentId),
+        ),
       });
       if (reason !== null) throw new Error(reason);
     };
@@ -239,6 +251,7 @@ export function useQueuedRunEdit(input: {
   } = input;
   const editQueuedRunCommand = useEditQueuedRunCommand();
   const promoteQueuedRun = useAtomCommand(threadEnvironment.promoteQueuedRun);
+  const cancelQueuedRun = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const editKey = scopedThreadKey(routeThreadRef);
   const storedEdit = useAtomValue(queuedRunEdits.atom)[editKey] ?? null;
   const editing = activeThreadId === null ? null : storedEdit;
@@ -261,6 +274,17 @@ export function useQueuedRunEdit(input: {
       : attachmentContextIdsForRecord(editing.context, attachment).filter((contextId) =>
           originalReferencedContextIds!.has(contextId),
         );
+  // A stash entry holds only the draft, so it must hold everything a save would keep: thread and
+  // machine records and the referenced reply live in the draft; any other kept record does not.
+  const canMoveEditToStash =
+    editing !== null &&
+    editing.existingAttachments.length === 0 &&
+    (editing.context?.records ?? []).every(
+      (record) =>
+        isDraftOwnedRecord(record) ||
+        "attachmentId" in record ||
+        (record.kind === "response" && record.contextId === editing.originalReplyContextId),
+    );
   const editingAttachments =
     editing === null
       ? null
@@ -309,7 +333,10 @@ export function useQueuedRunEdit(input: {
     // A reply shows above the composer while its message is edited, not as a chip in the text.
     // Only the reply the text still points at: a removed or replaced one stays behind as a record.
     const reply = records.find(isResponseContextRecord);
-    const text = reply ? removeInlineContextReference(sentText, reply.contextId).prompt : sentText;
+    const text = restoreTrailingTokenSpace(
+      reply ? removeInlineContextReference(sentText, reply.contextId).prompt : sentText,
+      collectComposerPromptInlineTokens,
+    );
     const store = useComposerDraftStore.getState();
     store.clearComposerContent(target);
     store.clearDraftThread(target);
@@ -347,6 +374,7 @@ export function useQueuedRunEdit(input: {
         originalAttachments: request.attachments,
         existingAttachments: request.attachments,
         context,
+        originalReplyContextId: reply?.contextId,
       },
       {
         runs: makeQueuedRunsAtom({
@@ -393,8 +421,8 @@ export function useQueuedRunEdit(input: {
                     ? m(msg("Your unsaved edit was kept in the composer."))
                     : m(msg("Your unsaved edit was discarded."))
                   : recovery === "kept"
-                    ? m(msg("Your unsaved edit in “{title}” was kept in the composer.", { title }))
-                    : m(msg("Your unsaved edit in “{title}” was discarded.", { title })),
+                    ? m(msg`Your unsaved edit in “${{ title }}” was kept in the composer.`)
+                    : m(msg`Your unsaved edit in “${{ title }}” was discarded.`),
             }),
           );
         },
@@ -407,6 +435,46 @@ export function useQueuedRunEdit(input: {
     clearEditDraft(editing.runId);
     queuedRunEdits.end(editKey);
     focusComposerSoon();
+  });
+  /** Cancels the queued run of an edit already written to the stash. */
+  const removeEditedRun = useStableCallback(async (move: QueuedMessageStashMove) => {
+    // Keeps the edit open, and out of the run-left-queue recovery, until the cancel settles.
+    const finishRemoval = editing === null ? null : queuedRunEdits.startSave(editKey);
+    if (editing === null || finishRemoval === null) {
+      move.unstash();
+      return false;
+    }
+    const { threadId, runId } = editing;
+    const draftBeforeCancel = useComposerDraftStore.getState().getComposerDraft(draftTarget);
+    const result = await cancelQueuedRun({ environmentId, input: { threadId, runId } });
+    if (result._tag !== "Success") {
+      move.unstash();
+      finishRemoval(false);
+      toastManager.add({
+        type: "error",
+        title: m(msg("Could not move the queued message to the stash")),
+        description: m(msg("The message is still queued.")),
+      });
+      return false;
+    }
+    // Typing during the cancel is not in the stash entry; the run-left-queue recovery keeps it.
+    const changedDuringCancel = composerDraftContentChanged(
+      draftBeforeCancel,
+      useComposerDraftStore.getState().getComposerDraft(draftTarget),
+    );
+    if (changedDuringCancel) {
+      // The stash entry holds these uploads, so the recovery must not release them.
+      for (const file of draftBeforeCancel?.files ?? []) {
+        useComposerDraftStore.getState().removeFile(draftTarget, file.id);
+      }
+    }
+    if (finishRemoval(!changedDuringCancel) && !changedDuringCancel) {
+      // Clears the draft without releasing the uploads the stash entry now holds.
+      move.clearComposer();
+      discardQueuedEditDraft(queuedRunEditDraftId(routeThreadRef, runId));
+      focusComposerSoon();
+    }
+    return true;
   });
   const removeEditingAttachment = useStableCallback((attachmentId: string) => {
     const removed = editing?.existingAttachments.find(
@@ -456,7 +524,8 @@ export function useQueuedRunEdit(input: {
       queued === undefined ||
       workflow.activeRun === null ||
       !workflow.canPromoteToSteer ||
-      (queued.run.freshContext === true && !workflow.promoteSkipsCompaction)
+      queued.stopBlocksPromotion ||
+      (queued.startsOwnTurn && !workflow.promoteSkipsCompaction)
     ) {
       return;
     }
@@ -487,15 +556,17 @@ export function useQueuedRunEdit(input: {
       setThreadError(
         editing.threadId,
         m(
-          msg("A message can have at most {max} attachments.", {
-            max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-          }),
+          msg`A message can have at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments.`,
         ),
       );
       return;
     }
+    // `onSend` puts the reply's reference before the text; a reply with no text is not a message.
+    const promptWithoutReply = content.replyTo
+      ? removeInlineContextReference(content.prompt, content.replyTo.contextId).prompt
+      : content.prompt;
     if (
-      content.prompt.trim().length === 0 &&
+      promptWithoutReply.trim().length === 0 &&
       editing.existingAttachments.length === 0 &&
       newAttachments.length === 0
     ) {
@@ -578,6 +649,8 @@ export function useQueuedRunEdit(input: {
     removedEditingAttachments,
     beginEdit,
     cancelEdit,
+    canMoveEditToStash,
+    removeEditedRun,
     removeEditingAttachment,
     restoreEditingAttachment,
     saveEdit,

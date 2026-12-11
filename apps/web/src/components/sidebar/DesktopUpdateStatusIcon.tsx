@@ -1,9 +1,13 @@
+import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "lucide-react";
+import type { AnimationEventHandler } from "react";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;
 const DOWNLOAD_PROGRESS_CIRCUMFERENCE = 2 * Math.PI * DOWNLOAD_PROGRESS_RADIUS;
 
 export type DesktopUpdateStatusIconState =
+  | "idle"
+  | "checking"
   | "available"
   | "downloading"
   | "downloaded"
@@ -12,6 +16,28 @@ export type DesktopUpdateStatusIconState =
 function normalizeDesktopUpdateDownloadPercent(percent: number | null): number {
   if (percent === null || !Number.isFinite(percent)) return 0;
   return Math.min(100, Math.max(0, percent));
+}
+
+export function shouldShowDesktopUpdateCheckIcon({
+  isAnimationLatched,
+  isChecking,
+  prefersReducedMotion,
+}: {
+  readonly isAnimationLatched: boolean;
+  readonly isChecking: boolean;
+  readonly prefersReducedMotion: boolean;
+}): boolean {
+  return isChecking || (isAnimationLatched && !prefersReducedMotion);
+}
+
+export function shouldContinueDesktopUpdateCheckAnimation({
+  isChecking,
+  prefersReducedMotion,
+}: {
+  readonly isChecking: boolean;
+  readonly prefersReducedMotion: boolean;
+}): boolean {
+  return isChecking && !prefersReducedMotion;
 }
 
 function DesktopUpdateAvailableIcon() {
@@ -66,8 +92,11 @@ function DesktopUpdateDownloadingIcon({ percent }: { readonly percent: number | 
 function DesktopUpdateDownloadedIcon() {
   return (
     <span className="relative grid size-4 place-items-center">
-      <RotateCwIcon className="size-4" />
-      <span className="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
+      {/* Start the arc (lucide's first path) 15 units in, past the stretch that runs under the
+          badge, so it ends in its own round cap about 2px from the badge. Covering it with a
+          ring instead left its tip peeking out and painted the ring over the button surface. */}
+      <RotateCwIcon className="size-4 [&>path:first-child]:[stroke-dasharray:100] [&>path:first-child]:[stroke-dashoffset:-15]" />
+      <span className="absolute -right-1 -bottom-1 grid size-2.5 place-items-center rounded-full bg-foreground text-background">
         <CheckIcon className="size-2" strokeWidth={3} />
       </span>
     </span>
@@ -76,9 +105,13 @@ function DesktopUpdateDownloadedIcon() {
 
 export function DesktopUpdateStatusIcon({
   downloadPercent,
+  isCheckAnimating,
+  onCheckAnimationIteration,
   status,
 }: {
   readonly downloadPercent?: number | null;
+  readonly isCheckAnimating?: boolean;
+  readonly onCheckAnimationIteration?: AnimationEventHandler<SVGSVGElement>;
   readonly status: DesktopUpdateStatusIconState;
 }) {
   if (status === "available") return <DesktopUpdateAvailableIcon />;
@@ -86,5 +119,13 @@ export function DesktopUpdateStatusIcon({
     return <DesktopUpdateDownloadingIcon percent={downloadPercent ?? null} />;
   }
   if (status === "downloaded") return <DesktopUpdateDownloadedIcon />;
-  return <CircleArrowUpIcon className="size-4" />;
+  if (status === "everything") return <CircleArrowUpIcon className="size-4" />;
+
+  return (
+    <RefreshIcon
+      className="size-4"
+      refreshing={status === "checking" && isCheckAnimating === true}
+      onAnimationIteration={onCheckAnimationIteration}
+    />
+  );
 }

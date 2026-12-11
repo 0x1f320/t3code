@@ -78,8 +78,8 @@ function ThreadFolderSelect({
 
   const currentFolderId = folderIdByThreadKey.get(`${environmentId}:${threadId}`);
   const currentFolder = folders.find((folder) => folder.id === currentFolderId) ?? null;
-  const folderLabel = gt("Folder");
-  const noFolderLabel = gt("No folder");
+  const folderLabel = gt`Folder`;
+  const noFolderLabel = gt`No folder`;
   const items = [
     { value: NO_FOLDER_VALUE, label: noFolderLabel },
     ...folders.map((folder) => ({ value: folder.id, label: folder.name })),

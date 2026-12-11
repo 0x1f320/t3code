@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
-import { msg, useMessages } from "gt-react";
+import { type Msg, msg, useMessages } from "gt-react";
 import {
   animateSidebarLayoutChanges,
   sidebarMarkerId,
@@ -87,7 +87,7 @@ export function SidebarDragBoundary(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className="pointer-events-none relative mx-0.5 -mb-px h-0"
+      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
     >
       {props.visible ? (
         <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
@@ -154,11 +154,11 @@ export function sidebarStatusShelfRow(shelf: SidebarStatusShelf): string {
 }
 
 const STATUS_SHELF_LABELS = {
-  running: msg("Running", { $context: "sidebar shelf: threads with a run in progress" }),
-  waiting: msg("Waiting", { $context: "sidebar shelf: threads waiting on other work" }),
-  limited: msg("Limited", { $context: "sidebar shelf: threads stopped by a usage limit" }),
-  done: msg("Done", { $context: "sidebar shelf: threads that finished since last opened" }),
-} satisfies Record<SidebarStatusShelf, string>;
+  running: msg({ context: "sidebar shelf: threads with a run in progress" })`Running`,
+  waiting: msg({ context: "sidebar shelf: threads waiting on other work" })`Waiting`,
+  limited: msg({ context: "sidebar shelf: threads stopped by a usage limit" })`Limited`,
+  done: msg({ context: "sidebar shelf: threads that finished since last opened" })`Done`,
+} satisfies Record<SidebarStatusShelf, Msg | string>;
 
 /**
  * Heads a boring-sidebar status shelf. Unlike the other shelves it is no drag

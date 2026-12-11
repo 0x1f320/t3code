@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m, type MessageResolver } from "../../i18n/messages";
 import type { EnvironmentId, LocalApp } from "@t3tools/contracts";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
@@ -11,11 +13,14 @@ const COMPOSER_APP_RESULT_LIMIT = 8;
  * machines, they need a query: bare `@` stays a file picker. Name prefixes rank first; within a
  * rank the server's order holds, which puts running apps ahead of installed ones.
  */
-export function matchComposerAppItems(input: {
-  readonly apps: ReadonlyArray<LocalApp>;
-  readonly environmentId: EnvironmentId;
-  readonly query: string;
-}): ComposerAppItem[] {
+export function matchComposerAppItems(
+  input: {
+    readonly apps: ReadonlyArray<LocalApp>;
+    readonly environmentId: EnvironmentId;
+    readonly query: string;
+  },
+  resolve: MessageResolver = m,
+): ComposerAppItem[] {
   const query = input.query.trim().toLowerCase();
   if (query.length === 0) return [];
   const ranked: Array<{ app: LocalApp; rank: number }> = [];
@@ -40,6 +45,6 @@ export function matchComposerAppItems(input: {
       app,
       environmentId: input.environmentId,
       label: app.name,
-      description: app.running ? "Running app" : "App",
+      description: app.running ? resolve(msg("Running app")) : resolve(msg("App")),
     }));
 }

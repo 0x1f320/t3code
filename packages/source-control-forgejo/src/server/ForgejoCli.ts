@@ -365,24 +365,26 @@ export const make = Effect.gen(function* () {
     })) {
       const exists = yield* fileSystem.exists(path).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ForgejoCliError({
               command: "fj",
               cwd,
               reason: "authentication",
               detail: "Could not read fj authentication storage.",
+              cause,
             }),
         ),
       );
       if (!exists) continue;
       const raw = yield* fileSystem.readFileString(path).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ForgejoCliError({
               command: "fj",
               cwd,
               reason: "authentication",
               detail: "Could not read fj authentication storage.",
+              cause,
             }),
         ),
       );
@@ -585,7 +587,7 @@ export const make = Effect.gen(function* () {
       return {
         exitCode: ChildProcessSpawner.ExitCode(0),
         stdout: body.text,
-        stderr: `HTTP/1.1 ${status}\n${response.headers.link ? `link: ${response.headers.link}\n` : ""}`,
+        stderr: `HTTP/1.1 ${status}\n${response.headers.link ? `link: ${response.headers.link}\n` : ""}${response.headers["x-total-count"] ? `x-total-count: ${response.headers["x-total-count"]}\n` : ""}`,
         stdoutTruncated: false,
         stderrTruncated: false,
       };

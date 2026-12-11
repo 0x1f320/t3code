@@ -2,11 +2,12 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
-import { CheckCheckIcon, ChevronDownIcon, SquarePenIcon } from "lucide-react";
+import { CheckCheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, type DragEvent } from "react";
 
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
@@ -33,9 +34,9 @@ const UNDER_ACTIONS_CLASS_NAME =
   "group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible";
 
 const FOLDER_DOT_LABEL = {
-  attention: msg(", needs you", { $context: "project folder status, read after its name" }),
-  failed: msg(", failed", { $context: "project folder status, read after its name" }),
-  unread: msg(", done", { $context: "project folder status, read after its name" }),
+  attention: msg({ context: "project folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "project folder status, read after its name" })`, failed`,
+  unread: msg({ context: "project folder status, read after its name" })`, done`,
 } as const;
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
@@ -90,10 +91,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const status =
     hiddenThreads.length > 0 ? resolveSidebarFolderStatus(hiddenThreads.map(withVisit)) : null;
   const doneThreads = props.threads.filter((thread) => isSidebarThreadDone(withVisit(thread)));
-  const markDoneReadLabel = gt(
-    "Mark {count, plural, one {{count} done thread} other {{count} done threads}} in {project} as read",
-    { count: doneThreads.length, project: group.displayName },
-  );
+  const markDoneReadLabel = gt`Mark {count, plural, one {${{ count: doneThreads.length }} done thread} other {${{ count: doneThreads.length }} done threads}} in ${{ project: group.displayName }} as read`;
   return (
     <li
       data-testid="sidebar-project-folder"
@@ -143,12 +141,15 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
           className="size-4 shrink-0"
         />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+        <span
+          className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
+          dir={textDirection(group.displayName)}
+        >
           {group.displayName}
         </span>
         {status?.working ? (
           <Spinner
-            aria-label={gt("working")}
+            aria-label={gt`working`}
             size="xs"
             tone="muted"
             className={cn("shrink-0", doneThreads.length > 0 && UNDER_ACTIONS_CLASS_NAME)}
@@ -207,7 +208,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
               data-sidebar-action-for={rowId}
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={gt("New thread in {project}", { project: group.displayName })}
+              aria-label={gt`New thread in ${{ project: group.displayName }}`}
               onClick={() => props.onNewThread(group)}
             />
           }
@@ -219,7 +220,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             </>
           }
         >
-          <SquarePenIcon aria-hidden />
+          <PlusIcon aria-hidden />
         </SharedTooltipTrigger>
       </span>
     </li>

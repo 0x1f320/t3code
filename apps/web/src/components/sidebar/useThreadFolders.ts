@@ -152,9 +152,9 @@ export function useThreadFolders(
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not update folders"),
+            title: gt`Could not update folders`,
             description:
-              thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+              thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
           }),
         );
       }

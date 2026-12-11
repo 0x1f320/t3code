@@ -37,9 +37,9 @@ const UNDER_ACTION_CLASS_NAME =
   "group-hover/thread-folder:invisible group-has-[[data-sidebar-action-for]:focus]/thread-folder:invisible pointer-coarse:invisible";
 
 const DOT_LABEL = {
-  attention: msg(", needs you", { $context: "project folder status, read after its name" }),
-  failed: msg(", failed", { $context: "project folder status, read after its name" }),
-  unread: msg(", done", { $context: "project folder status, read after its name" }),
+  attention: msg({ context: "project folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "project folder status, read after its name" })`, failed`,
+  unread: msg({ context: "project folder status, read after its name" })`, done`,
 } as const;
 
 export function sidebarThreadFolderRowId(projectKey: string, folderId: string) {
@@ -87,7 +87,7 @@ export const SidebarThreadFolderHeader = memo(function SidebarThreadFolderHeader
       ).dot
     : null;
   const working = resolveSidebarFolderStatus(threads).working;
-  const newThreadLabel = gt("New thread in {project}", { project: folder.name });
+  const newThreadLabel = gt`New thread in ${{ project: folder.name }}`;
   const Icon = collapsed ? FolderIcon : FolderOpenIcon;
   return (
     <li data-testid="sidebar-thread-folder" className="group/thread-folder relative list-none">
@@ -118,7 +118,7 @@ export const SidebarThreadFolderHeader = memo(function SidebarThreadFolderHeader
         </span>
         {working ? (
           <Spinner
-            aria-label={gt("working")}
+            aria-label={gt`working`}
             size="xs"
             tone="muted"
             className={cn("shrink-0", UNDER_ACTION_CLASS_NAME)}
