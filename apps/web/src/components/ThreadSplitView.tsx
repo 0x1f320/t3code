@@ -226,7 +226,7 @@ function SplitViewResizeHandle({
   return (
     <div
       role="separator"
-      aria-label={gt("Resize split view")}
+      aria-label={gt`Resize split view`}
       aria-orientation={row ? "vertical" : "horizontal"}
       aria-valuenow={Math.round(ratio * 100)}
       aria-valuemin={20}

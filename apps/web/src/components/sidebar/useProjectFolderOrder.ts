@@ -92,11 +92,7 @@ export function useProjectFolderOrder(groups: readonly SidebarProjectSnapshot[])
     if (dragged === undefined || !canDrop(group)) return;
     event.preventDefault();
     setDrag(null);
-    reorderProjects(
-      orderedGroups.flatMap(projectCollectionMemberKeys),
-      projectCollectionMemberKeys(dragged),
-      projectCollectionMemberKeys(group),
-    );
+    reorderProjects(orderedGroups, indexOf(dragged.projectKey), indexOf(group.projectKey));
     const targetCollectionId = collectionIdOf(group);
     if (collectionIdOf(dragged) !== targetCollectionId) {
       moveProjectsToCollection(projectCollectionMemberKeys(dragged), targetCollectionId);

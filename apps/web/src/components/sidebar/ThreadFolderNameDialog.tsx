@@ -80,7 +80,7 @@ function ThreadFolderNameDialog(props: { request: Request }) {
                 autoFocus
                 value={name}
                 maxLength={MAX_NAME_LENGTH}
-                placeholder={gt("Folder name")}
+                placeholder={gt`Folder name`}
                 onChange={(event) => setName(event.target.value.replace(/[\p{Cc}]/gu, ""))}
               />
             </div>

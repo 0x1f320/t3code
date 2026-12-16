@@ -19,9 +19,9 @@ const DOT_CLASS_NAME = {
 } as const;
 
 const DOT_LABEL = {
-  attention: msg(", needs you", { $context: "project folder status, read after its name" }),
-  failed: msg(", failed", { $context: "project folder status, read after its name" }),
-  unread: msg(", done", { $context: "project folder status, read after its name" }),
+  attention: msg({ context: "project folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "project folder status, read after its name" })`, failed`,
+  unread: msg({ context: "project folder status, read after its name" })`, done`,
 } as const;
 
 /** The collection's sidebar tree row; its project folders name it as their parent. */
@@ -110,7 +110,7 @@ export const SidebarProjectCollectionHeader = memo(function SidebarProjectCollec
         tone={props.isDropTarget ? "accent" : "muted"}
         accessory={
           <span className="flex items-center gap-1.5">
-            {status?.working ? <Spinner aria-label={gt("working")} size="xs" tone="muted" /> : null}
+            {status?.working ? <Spinner aria-label={gt`working`} size="xs" tone="muted" /> : null}
             {status?.dot ? (
               <span className={cn("size-1.5 shrink-0 rounded-full", DOT_CLASS_NAME[status.dot])}>
                 <span className="sr-only">{m(DOT_LABEL[status.dot])}</span>

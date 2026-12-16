@@ -1,5 +1,6 @@
 import {
   type PullRequestAction,
+  type PullRequestActor,
   type PullRequestReviewVerdict,
   type RepositoryIdentity,
   secretSetting,
@@ -277,7 +278,7 @@ export interface SourceControlDefinition {
   readonly repositoryPathHint: string;
   readonly publicHost: string | null;
   readonly publishDescription: string;
-  readonly publishHost: (signedInHost: string | null) => string;
+  readonly publishHost: (signedInHost: string | null) => string | null;
   readonly newRepositoryOwner: (account: string | null) => { readonly owner: string | null } | null;
   readonly defaultCloneTransport: "https" | "ssh";
   readonly changeRequestUrl: (input: ChangeRequestUrlInput) => string | null;
@@ -319,18 +320,24 @@ export interface SourceControlDefinition {
    * on a line of its own. Absent for a host with no such CLI.
    */
   readonly changeRequestCreateCommand?: RegExp;
-  readonly authorProfileUrl: (login: string, repositoryUrl: string) => string | null;
+  readonly authorProfileUrl: (
+    author: Pick<PullRequestActor, "login" | "isBot">,
+    repositoryUrl: string,
+  ) => string | null;
   /**
    * The references this host's own renderer links in plain text, such as `#12` or a commit SHA,
    * resolved against `repositoryUrl`, in the order they appear. Absent for a host whose grammar
    * T3 does not apply.
    */
-  readonly referenceAutolinks?: (
-    text: string,
-    repositoryUrl: string,
-  ) => ReadonlyArray<ReferenceAutolink>;
+  readonly referenceAutolinks?: {
+    (text: string, repositoryUrl: string): ReadonlyArray<ReferenceAutolink>;
+    /** Must match any text containing a reference. Word boundaries miss Markdown like `_abc1234_`. */
+    readonly candidate?: RegExp;
+  };
   /** True when the host renders a single newline in change request text as a line break. */
   readonly hardLineBreaks?: boolean;
+  /** True when the host's change request activity carries no review verdicts, so who approved is unknown. */
+  readonly omitsReviewVerdicts?: boolean;
   /** Where the host lists a change request's checks. Absent means the change request's own page. */
   readonly changeRequestChecksUrl?: (changeRequestUrl: string) => string;
   /**

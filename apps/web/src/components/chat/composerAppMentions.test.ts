@@ -1,4 +1,5 @@
 import type { EnvironmentId, LocalApp } from "@t3tools/contracts";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { matchComposerAppItems } from "./composerAppMentions";
@@ -16,9 +17,12 @@ const apps: LocalApp[] = [
 ];
 
 function match(query: string) {
-  return matchComposerAppItems({ apps, environmentId: "env" as EnvironmentId, query }).map(
-    (item) => item.label,
-  );
+  return matchComposerAppItems({
+    apps,
+    environmentId: "env" as EnvironmentId,
+    query,
+    resolve: mSource,
+  }).map((item) => item.label);
 }
 
 describe("matchComposerAppItems", () => {

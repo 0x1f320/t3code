@@ -1,4 +1,5 @@
 import type { AppContextRecord, EnvironmentId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { AppWindowIcon } from "lucide-react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
@@ -36,6 +37,7 @@ export function AppContextChip(props: {
   environmentId: EnvironmentId | null;
   copyMarkdown?: string;
 }) {
+  const gt = useGT();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -43,7 +45,7 @@ export function AppContextChip(props: {
           <ContextChip
             kind="app"
             tabIndex={0}
-            aria-label={`App, ${props.record.label}`}
+            aria-label={gt`App, ${{ label: props.record.label }}`}
             data-markdown-copy={props.copyMarkdown}
           >
             <LocalAppIcon

@@ -1,4 +1,7 @@
 import type { EnvironmentId, LocalApp } from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 
@@ -15,6 +18,7 @@ export function matchComposerAppItems(input: {
   readonly apps: ReadonlyArray<LocalApp>;
   readonly environmentId: EnvironmentId;
   readonly query: string;
+  readonly resolve: MessageResolver;
 }): ComposerAppItem[] {
   const query = input.query.trim().toLowerCase();
   if (query.length === 0) return [];
@@ -40,6 +44,6 @@ export function matchComposerAppItems(input: {
       app,
       environmentId: input.environmentId,
       label: app.name,
-      description: app.running ? "Running app" : "App",
+      description: input.resolve(app.running ? msg("Running app") : msg("App")),
     }));
 }

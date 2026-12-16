@@ -13,14 +13,14 @@ export function BrowserContextChip(props: { label: string; copyMarkdown?: string
         <ContextChip
           kind="browser"
           tabIndex={0}
-          aria-label={gt("Browser, {label}", { label: props.label })}
+          aria-label={gt`Browser, ${{ label: props.label }}`}
           data-markdown-copy={props.copyMarkdown}
         >
           <GlobeIcon aria-hidden="true" className="size-[1em] self-center" />
           <ContextChipLabel>{props.label}</ContextChipLabel>
         </ContextChip>
       }
-      label={gt("The agent works in T3 Code's built-in browser")}
+      label={gt`The agent works in T3 Code's built-in browser`}
     />
   );
 }

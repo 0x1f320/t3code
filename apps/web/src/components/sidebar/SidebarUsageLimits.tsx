@@ -60,10 +60,7 @@ function SidebarUsageChip({
         render={
           <button
             type="button"
-            aria-label={gt("{provider} usage: {percent}% left", {
-              provider: label,
-              percent: summary.remainingPercent,
-            })}
+            aria-label={gt`${{ provider: label }} usage: ${{ percent: summary.remainingPercent }}% left`}
             className={cn(
               "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs tabular-nums outline-hidden ring-ring transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset",
               low ? "text-warning" : "text-(--sidebar-icon-color)",
@@ -100,7 +97,7 @@ function SidebarUsageTooltip({
   const [now] = useState(() => Date.now());
   return (
     <div className="flex flex-col gap-0.5 text-left">
-      <div className="font-medium">{gt("{provider} usage left", { provider: label })}</div>
+      <div className="font-medium">{gt`${{ provider: label }} usage left`}</div>
       {summary.windows.map((window) => {
         const nextReset = window.resets.find((reset) => reset.at > now);
         return (
@@ -111,7 +108,7 @@ function SidebarUsageTooltip({
               {nextReset ? (
                 <span className="text-muted-foreground">
                   {" · "}
-                  {gt("resets in {duration}", { duration: formatDuration(nextReset.at - now, m) })}
+                  {gt`resets in ${{ duration: formatDuration(nextReset.at - now, m) }}`}
                 </span>
               ) : null}
             </span>

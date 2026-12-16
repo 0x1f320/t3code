@@ -11,11 +11,10 @@ import {
   type ScopedProjectRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { moveThreadsToFolder } from "@t3tools/shared/projectThreadFolders";
 import { create } from "zustand";
 
-import { m } from "../../i18n/messages";
 import { randomUUID } from "../../lib/utils";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
@@ -113,6 +112,7 @@ export function useThreadFolders(
   serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>,
 ) {
   const gt = useGT();
+  const m = useMessages();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     reportFailure: false,
   });
@@ -152,9 +152,9 @@ export function useThreadFolders(
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not update folders"),
+            title: gt`Could not update folders`,
             description:
-              thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt("An error occurred."),
+              thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
           }),
         );
       }
