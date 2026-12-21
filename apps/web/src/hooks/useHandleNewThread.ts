@@ -45,6 +45,7 @@ import {
 } from "../lib/chatThreadActions";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
+import { readRememberedThreadWorkspace } from "../worktreeRepositoryChoiceStore";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
@@ -231,14 +232,20 @@ export function createNewThreadHandler(router: AnyRouter) {
             [],
           ) > 0,
       });
+    const rememberedWorkspace = readRememberedThreadWorkspace(projectRef);
     const startFromOriginFor = (envMode: DraftThreadEnvMode) =>
       resolveNewDraftStartFromOrigin({
         envMode,
-        newWorktreesStartFromOrigin: projectSettings.settings.newWorktreesStartFromOrigin,
+        newWorktreesStartFromOrigin:
+          rememberedWorkspace?.startFromOrigin ??
+          projectSettings.settings.newWorktreesStartFromOrigin,
       });
     // The draft opens without waiting on t3.json: a cold read takes seconds on a loaded host.
     // Its workspace default lands afterwards unless the user picked a workspace or sent first.
     const resolveDefaultEnvMode = () => {
+      if (rememberedWorkspace?.envMode !== undefined) {
+        return { envMode: rememberedWorkspace.envMode, applyProjectFile: () => {} };
+      }
       // Environment queries wait for a connection, so an offline machine's file is never read.
       const consultProjectFile =
         project !== undefined &&

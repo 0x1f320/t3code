@@ -32,6 +32,10 @@ import {
 } from "../../composerDraftStore";
 import { cancelHeldComposerSend } from "./preparingComposerImages";
 import {
+  readRememberedThreadWorkspace,
+  rememberThreadWorkspace,
+} from "../../worktreeRepositoryChoiceStore";
+import {
   getStartedThreadModelChangeBlockReason,
   deriveLockedProvider,
   makeModelDisabledReason,
@@ -255,17 +259,23 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     if (multipleModelSelections !== null) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
     if (canOverrideServerThreadEnvMode) {
-      if (activeThread) setPendingServerThreadEnvModeEntry({ threadId: activeThread.id, mode });
+      if (activeThread) {
+        setPendingServerThreadEnvModeEntry({ threadId: activeThread.id, mode });
+        rememberThreadWorkspace(activeThread, { envMode: mode });
+      }
       scheduleComposerFocus();
       return;
     }
     if (isLocalDraftThread) {
+      if (draftThread) rememberThreadWorkspace(draftThread, { envMode: mode });
       setDraftThreadContext(composerDraftTarget, {
         envMode: mode,
         workspaceExplicit: true,
         startFromOrigin: resolveNewDraftStartFromOrigin({
           envMode: mode,
-          newWorktreesStartFromOrigin: activeProjectSettings.settings.newWorktreesStartFromOrigin,
+          newWorktreesStartFromOrigin:
+            (draftThread && readRememberedThreadWorkspace(draftThread)?.startFromOrigin) ??
+            activeProjectSettings.settings.newWorktreesStartFromOrigin,
         }),
         ...(mode === "worktree" && draftThread?.worktreePath ? { worktreePath: null } : {}),
       });
@@ -279,6 +289,14 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   const activeThreadId = activeThread?.id;
   const onStartFromOriginChange = (nextStartFromOrigin: boolean) => {
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
+    const startingThread = canOverrideServerThreadEnvMode
+      ? activeThread
+      : isLocalDraftThread
+        ? draftThread
+        : null;
+    if (startingThread) {
+      rememberThreadWorkspace(startingThread, { startFromOrigin: nextStartFromOrigin });
+    }
     if (canOverrideServerThreadEnvMode && activeThreadId !== undefined) {
       setPendingServerThreadStartFromOriginByThreadId((current) =>
         current[activeThreadId] === nextStartFromOrigin

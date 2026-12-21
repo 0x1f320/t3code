@@ -1,10 +1,24 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadEnvMode } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 
+/** The workspace the user last picked for a new thread; each part is remembered on its own. */
+export interface RememberedThreadWorkspace {
+  readonly envMode?: ThreadEnvMode;
+  readonly startFromOrigin?: boolean;
+  readonly baseBranch?: string;
+}
+
+type ProjectRefLike = { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };
+
 interface WorktreeRepositoryChoiceStore {
+  readonly threadWorkspaceByProject: Readonly<Record<string, RememberedThreadWorkspace>>;
+  readonly rememberThreadWorkspace: (
+    project: ProjectRefLike,
+    choice: RememberedThreadWorkspace,
+  ) => void;
   /** Per project, the repositories last chosen for a new worktree thread. */
   readonly chosenByProject: Readonly<Record<string, ReadonlyArray<string>>>;
   /** Per project, the branch its repositories start from where they have it. */
@@ -27,6 +41,17 @@ const useWorktreeRepositoryChoiceStore = create<WorktreeRepositoryChoiceStore>()
     (set) => ({
       chosenByProject: {},
       baseBranchByProject: {},
+      threadWorkspaceByProject: {},
+      rememberThreadWorkspace: (project, choice) =>
+        set((state) => {
+          const key = projectKey({ environmentId: project.environmentId, id: project.projectId });
+          return {
+            threadWorkspaceByProject: {
+              ...state.threadWorkspaceByProject,
+              [key]: { ...state.threadWorkspaceByProject[key], ...choice },
+            },
+          };
+        }),
       setBaseBranch: (project, baseBranch) =>
         set((state) => ({
           baseBranchByProject: { ...state.baseBranchByProject, [projectKey(project)]: baseBranch },
@@ -82,4 +107,32 @@ export function rememberWorktreeRepositories(
   repositoryPaths: ReadonlyArray<string>,
 ): void {
   useWorktreeRepositoryChoiceStore.getState().remember(project, repositoryPaths);
+}
+
+export function useRememberedWorktreeBaseBranch(
+  project: ProjectRefLike | null,
+): string | undefined {
+  return useWorktreeRepositoryChoiceStore((state) =>
+    project === null
+      ? undefined
+      : state.threadWorkspaceByProject[
+          projectKey({ environmentId: project.environmentId, id: project.projectId })
+        ]?.baseBranch,
+  );
+}
+
+export function readRememberedThreadWorkspace(
+  project: ProjectRefLike,
+): RememberedThreadWorkspace | undefined {
+  return useWorktreeRepositoryChoiceStore.getState().threadWorkspaceByProject[
+    projectKey({ environmentId: project.environmentId, id: project.projectId })
+  ];
+}
+
+/** New threads in the project start from this choice instead of the project's default. */
+export function rememberThreadWorkspace(
+  project: ProjectRefLike,
+  choice: RememberedThreadWorkspace,
+): void {
+  useWorktreeRepositoryChoiceStore.getState().rememberThreadWorkspace(project, choice);
 }
