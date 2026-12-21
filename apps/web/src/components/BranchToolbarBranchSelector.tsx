@@ -82,6 +82,10 @@ import { closeOpenPopups } from "./ui/open-popups";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import {
+  rememberThreadWorkspace,
+  useRememberedWorktreeBaseBranch,
+} from "../worktreeRepositoryChoiceStore";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
@@ -529,7 +533,16 @@ export function BranchToolbarBranchSelector({
     let latest = readLatestThreadState();
     if (isSelectingWorktreeBase) {
       if (latest.worktreePath) return;
-      setThreadBranch(listedRef.name, null, false, undefined, listedRef.isRemote === true);
+      const picked = setThreadBranch(
+        listedRef.name,
+        null,
+        false,
+        undefined,
+        listedRef.isRemote === true,
+      );
+      if (picked && activeProjectRef) {
+        rememberThreadWorkspace(activeProjectRef, { baseBranch: listedRef.name });
+      }
       handleOpenChange(false);
       onComposerFocusRequest?.();
       return;
@@ -696,9 +709,13 @@ export function BranchToolbarBranchSelector({
     });
   };
 
+  // A remembered base the project no longer lists falls back to its default branch.
+  const rememberedBaseBranch = useRememberedWorktreeBaseBranch(activeProjectRef);
   const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
     ? null
-    : resolveDefaultWorktreeBaseBranch(refs);
+    : rememberedBaseBranch !== undefined && branchByName.has(rememberedBaseBranch)
+      ? rememberedBaseBranch
+      : resolveDefaultWorktreeBaseBranch(refs);
 
   const projectCloneDone = useProjectClone(activeProjectRef)?.phase === "done";
   const refreshStaleRefs = useEffectEvent(() => {

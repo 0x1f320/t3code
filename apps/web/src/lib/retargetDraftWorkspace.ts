@@ -9,6 +9,7 @@ import type { DraftSessionState } from "../composerDraftStore";
 import { readProject, readThreadShells } from "../state/entities";
 import { readEnvironment } from "../state/environments";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
+import { readRememberedThreadWorkspace } from "../worktreeRepositoryChoiceStore";
 import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
 import { peekT3ProjectFile, readT3ProjectFile } from "./t3ProjectFileDefaults";
 
@@ -19,10 +20,12 @@ function readWorkspaceContext(projectRef: ScopedProjectRef) {
 }
 
 async function newThreadWorkspace(projectRef: ScopedProjectRef, signal: AbortSignal) {
+  const remembered = readRememberedThreadWorkspace(projectRef);
   let { project, serverConfig, settings } = readWorkspaceContext(projectRef);
   let projectFile: T3ProjectFile | null = null;
   const workspaceRoot = project?.workspaceRoot;
   if (
+    remembered?.envMode === undefined &&
     workspaceRoot &&
     resolveProjectSettings(settings, projectRef.projectId, project).settings
       .defaultThreadEnvMode === null
@@ -42,26 +45,29 @@ async function newThreadWorkspace(projectRef: ScopedProjectRef, signal: AbortSig
     project,
     projectFile,
   );
-  const envMode = resolveNewThreadEnvMode({
-    projectSettings,
-    workspaceRoot: project?.workspaceRoot ?? null,
-    newProjectsRoot: serverConfig?.newProjectsRoot,
-    projectHasThreads:
-      readThreadShells().some(
-        (thread) =>
-          thread.environmentId === projectRef.environmentId &&
-          thread.projectId === projectRef.projectId,
-      ) ||
-      readUnloadedThreadCount(
-        [{ environmentId: projectRef.environmentId, id: projectRef.projectId }],
-        [],
-      ) > 0,
-  });
+  const envMode =
+    remembered?.envMode ??
+    resolveNewThreadEnvMode({
+      projectSettings,
+      workspaceRoot: project?.workspaceRoot ?? null,
+      newProjectsRoot: serverConfig?.newProjectsRoot,
+      projectHasThreads:
+        readThreadShells().some(
+          (thread) =>
+            thread.environmentId === projectRef.environmentId &&
+            thread.projectId === projectRef.projectId,
+        ) ||
+        readUnloadedThreadCount(
+          [{ environmentId: projectRef.environmentId, id: projectRef.projectId }],
+          [],
+        ) > 0,
+    });
   return {
     envMode,
     startFromOrigin: resolveNewDraftStartFromOrigin({
       envMode,
-      newWorktreesStartFromOrigin: projectSettings.settings.newWorktreesStartFromOrigin,
+      newWorktreesStartFromOrigin:
+        remembered?.startFromOrigin ?? projectSettings.settings.newWorktreesStartFromOrigin,
     }),
   };
 }
