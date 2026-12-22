@@ -14,6 +14,9 @@ export interface RememberedThreadWorkspace {
 type ProjectRefLike = { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };
 
 interface WorktreeRepositoryChoiceStore {
+  /** Per logical project, the machine new threads run on; null is automatic balancing. */
+  readonly runOnByLogicalProject: Readonly<Record<string, EnvironmentId | null>>;
+  readonly rememberRunOn: (logicalProjectKey: string, environmentId: EnvironmentId | null) => void;
   readonly threadWorkspaceByProject: Readonly<Record<string, RememberedThreadWorkspace>>;
   readonly rememberThreadWorkspace: (
     project: ProjectRefLike,
@@ -42,6 +45,18 @@ const useWorktreeRepositoryChoiceStore = create<WorktreeRepositoryChoiceStore>()
       chosenByProject: {},
       baseBranchByProject: {},
       threadWorkspaceByProject: {},
+      runOnByLogicalProject: {},
+      rememberRunOn: (logicalProjectKey, environmentId) =>
+        set((state) =>
+          state.runOnByLogicalProject[logicalProjectKey] === environmentId
+            ? state
+            : {
+                runOnByLogicalProject: {
+                  ...state.runOnByLogicalProject,
+                  [logicalProjectKey]: environmentId,
+                },
+              },
+        ),
       rememberThreadWorkspace: (project, choice) =>
         set((state) => {
           const key = projectKey({ environmentId: project.environmentId, id: project.projectId });
@@ -135,4 +150,13 @@ export function rememberThreadWorkspace(
   choice: RememberedThreadWorkspace,
 ): void {
   useWorktreeRepositoryChoiceStore.getState().rememberThreadWorkspace(project, choice);
+}
+
+/** undefined until the user picks a machine for the project; null is automatic balancing. */
+export function readRememberedRunOn(logicalProjectKey: string): EnvironmentId | null | undefined {
+  return useWorktreeRepositoryChoiceStore.getState().runOnByLogicalProject[logicalProjectKey];
+}
+
+export function rememberRunOn(logicalProjectKey: string, environmentId: EnvironmentId | null) {
+  useWorktreeRepositoryChoiceStore.getState().rememberRunOn(logicalProjectKey, environmentId);
 }

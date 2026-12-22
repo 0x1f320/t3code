@@ -47,6 +47,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
+import { rememberRunOn } from "../../worktreeRepositoryChoiceStore";
 
 interface DraftEnvironmentRoutingInput {
   readonly draftId: DraftId | null;
@@ -464,6 +465,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       branch: draft ? worktreeBase(draft) : null,
       worktreePath: null,
     });
+    const project = draft && readProject(scopeProjectRef(draft.environmentId, draft.projectId));
+    if (project && !activeProjectIsScratch) {
+      rememberRunOn(deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings), null);
+    }
   };
   const onAutoEnvironmentStable = useStableCallback(onAutoEnvironment);
   const autoEnvironmentLabel = automaticEnvironment
@@ -594,6 +599,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ...workspace,
           ...keptBase,
         });
+        rememberRunOn(
+          deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
+          target.environmentId,
+        );
       }
       if (moved) seedDraftModelSelection(draftId, projectRef);
     };
