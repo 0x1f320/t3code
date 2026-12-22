@@ -45,7 +45,10 @@ import {
 } from "../lib/chatThreadActions";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
-import { readRememberedThreadWorkspace } from "../worktreeRepositoryChoiceStore";
+import {
+  readRememberedRunOn,
+  readRememberedThreadWorkspace,
+} from "../worktreeRepositoryChoiceStore";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
@@ -99,6 +102,41 @@ export function useNewThreadHandler() {
 
 export type NewThreadHandler = ReturnType<typeof createNewThreadHandler>;
 
+/** A plain new thread starts on the machine last picked for the project while it is connected. */
+function resolveRememberedRunOn(
+  requested: ScopedProjectRef,
+  projects: ReadonlyArray<EnvironmentProject>,
+  groupingSettings: ProjectGroupingSettings,
+): { projectRef: ScopedProjectRef; environmentSelection?: "auto" | "manual" } {
+  const requestedProject = projects.find(
+    (candidate) =>
+      candidate.environmentId === requested.environmentId && candidate.id === requested.projectId,
+  );
+  if (!requestedProject) return { projectRef: requested };
+  const logicalKey = deriveLogicalProjectKeyFromSettings(requestedProject, groupingSettings);
+  const remembered = readRememberedRunOn(logicalKey);
+  if (remembered === undefined) return { projectRef: requested };
+  if (remembered === null) return { projectRef: requested, environmentSelection: "auto" };
+  if (!appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom).includes(remembered)) {
+    return { projectRef: requested };
+  }
+  const target =
+    remembered === requested.environmentId
+      ? requestedProject
+      : projects.find(
+          (candidate) =>
+            candidate.environmentId === remembered &&
+            candidate.archivedAt == null &&
+            deriveLogicalProjectKeyFromSettings(candidate, groupingSettings) === logicalKey,
+        );
+  return target
+    ? {
+        projectRef: scopeProjectRef(target.environmentId, target.id),
+        environmentSelection: "manual",
+      }
+    : { projectRef: requested };
+}
+
 export function createNewThreadHandler(router: AnyRouter) {
   const getCurrentRouteTarget = () => {
     const currentRouteParams = router.state.matches[router.state.matches.length - 1]?.params ?? {};
@@ -106,7 +144,7 @@ export function createNewThreadHandler(router: AnyRouter) {
   };
 
   return (
-    projectRef: ScopedProjectRef,
+    requestedProjectRef: ScopedProjectRef,
     options?: {
       branch?: string | null;
       worktreePath?: string | null;
@@ -124,6 +162,18 @@ export function createNewThreadHandler(router: AnyRouter) {
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
     const projectGroupingSettings = selectProjectGroupingSettings(getClientSettings());
+    // A branch or worktree names a checkout on the requested machine.
+    const runOn =
+      options?.branch === undefined && options?.worktreePath === undefined && !options?.group
+        ? resolveRememberedRunOn(requestedProjectRef, projects, projectGroupingSettings)
+        : { projectRef: requestedProjectRef };
+    const projectRef = runOn.projectRef;
+    const runOnContext =
+      runOn.environmentSelection === "manual"
+        ? { environmentSelection: "manual" as const, loadBalancedEnvironmentId: null }
+        : runOn.environmentSelection === "auto"
+          ? { environmentSelection: "auto" as const }
+          : {};
     // Read at call time; status pushes replace the config map and would recreate every sidebar handler.
     const environmentServerConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
     const targetServerSettings =
@@ -356,7 +406,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           {
             threadId: emptyStoredDraftThread.threadId,
             ...workspaceContext,
-            ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
+            ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode, ...runOnContext } : {}),
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
             // Also takes the group's current name.
             ...(group ? { group } : {}),
@@ -432,6 +482,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           ? { workspaceExplicit: true }
           : {}),
         runtimeMode: defaultRuntimeMode,
+        ...runOnContext,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
       });
